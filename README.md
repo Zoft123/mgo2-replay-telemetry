@@ -1,14 +1,27 @@
 # MGO2 Replay Telemetry Atlas
 
-Interactive static telemetry dashboard covering **6,890** Metal Gear Online 2 (PC) replay archives (`762,310` kills, `13,876` timed rounds, `1,427` unique players, `19` maps).
+Live: https://zoft123.github.io/mgo2-replay-telemetry/
 
-**Live Dashboard:** https://zoft123.github.io/mgo2-replay-telemetry/
+Every recorded survival-match replay from the mgo2pc.com Metal Gear Online 2 revival, decoded from the raw replay
+network log: positions, kills, fatal hits, rounds, scoreboards and loadouts.
 
-## Contents
-- `index.html` — Self-contained interactive web presentation featuring:
-  - Per-rule match duration, active clock elapsed, pre-round freeze times, `0:00` endings, and `1-1` / `2-0` split rates
-  - Spatial Kill, Death, and Movement heatmaps overlaid directly onto the game's original multi-floor minimap textures (`1F` / `2F` / `3F` / `B1F`)
-  - Fatal weapon choice %, equipped slot shares, headshot %, 3D engagement distances, skill loadouts, and attachment usage
-  - Rule &times; Map comparison matrix, per-rule Player &amp; Clan KDR leaderboards, and searchable 6,890-match archive explorer
-- `telemetry_data.json` — Aggregated corpus metrics and per-map spatial grid JSON
-- `.nojekyll` — Direct static serving via GitHub Pages
+- **Map atlas**: presence, kill and death heatmaps on the official lobby minimaps, floor by floor, per game mode,
+  with the deadliest spots and spawn-side win rates.
+- **Maps compared**: kill distance, high-ground share, trades, first blood, spawn-side balance.
+- **Modes**: kill rate through a round, first-blood conversion, map × mode table.
+- **Weapons**: fatal-hit share, headshots by range, monthly meta.
+- **Fights**: distance and height of kills, trade timing, kills per life, longest streaks.
+- **Loadout**, **players & teams**, and a searchable **match archive** with replay download links.
+
+## Files
+
+| Path | What |
+|---|---|
+| `index.html` | the whole site (no build step, no dependencies) |
+| `data/stats.json` | aggregated statistics |
+| `data/heat.json` | per map: minimap projection, floors, layer index, hot spots, spawn sides |
+| `data/archive.json` | one row per replay |
+| `heat/*.png` | 8-bit heat layers in minimap pixel space, value = 255·sqrt(count / ref) |
+| `maps/*.png` | the game's lobby minimaps |
+
+Not affiliated with Konami. Replays are served by the mgo2pc.com CDN.
