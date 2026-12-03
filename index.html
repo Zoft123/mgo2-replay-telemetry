@@ -142,7 +142,7 @@ footer { max-width: 1240px; margin: 0 auto; padding: 24px 16px 40px; color: var(
         <span class="lbl">Mode</span><select id="sel-rule"></select>
         <label class="lbl"><input type="checkbox" id="cb-smooth" checked> Smooth</label>
         <label class="lbl"><input type="checkbox" id="cb-hot" checked> Hot spots</label>
-        <label class="lbl"><input type="checkbox" id="cb-spawn" checked> Spawn sides</label>
+        <label class="lbl" title="A: where Red starts in round 1 (Blue in round 2). B: where Blue starts in round 1 (Red in round 2). The number is how often the team starting there won the round"><input type="checkbox" id="cb-spawn" checked> Spawn sides</label>
       </div>
       <div class="stage"><canvas id="cv" width="768" height="768"></canvas></div>
       <div class="scale"><span id="scale-lo">less</span><span class="bar" id="scale-bar"></span><span id="scale-hi">more</span><span class="muted" id="scale-note"></span></div>
@@ -166,9 +166,11 @@ footer { max-width: 1240px; margin: 0 auto; padding: 24px 16px 40px; color: var(
     <div class="card"><h3>High ground</h3><p class="sub">Share of kills made from &gt;1 m above vs &gt;1 m below the victim</p><div class="legend" id="lg-height"></div><div id="ch-mapheight"></div></div>
   </div>
   <div class="grid g2" style="margin-top:14px">
-    <div class="card"><h3>Spawn-side balance</h3><p class="sub">Symmetric modes (Base, Capture, Race, Deathmatch): round wins for the side spawning at A, where a map has two fixed spawn sides and ≥30 decided rounds. 50% = a fair map. The most lopsided 20</p><div id="ch-sides"></div></div>
-    <div class="card"><h3>Attack vs defence</h3><p class="sub">Rescue, Bomb and Team Sneaking: the two spawn sides are the two roles, so this is how often each role wins on each map. The most lopsided 20</p><div id="ch-sides2"></div></div>
+    <div class="card"><h3>Spawn-side balance</h3><p class="sub">Symmetric modes (TDM, CAP, BASE, RACE): how often the team on each spawn side won the round, whichever team it was. 50% = a fair map. The most lopsided 20</p><div id="ch-sides"></div></div>
+    <div class="card"><h3>Attack vs defence</h3><p class="sub">RES, BOMB and TSNE: the two spawn sides are the two roles, so this is how often each role wins on each map. The most lopsided 20</p><div id="ch-sides2"></div></div>
   </div>
+  <p class="sub" style="margin:10px 2px 0"><b>Sides are places, not teams.</b> Team A is Red and Team B is Blue, and they swap spawns after round 1. <b>Side A</b> is where Red starts in round 1 and Blue in round 2; <b>side B</b> is where Blue starts in round 1 and Red in round 2.</p>
+  <div class="card" style="margin-top:14px"><h3>Red and Blue, round by round</h3><p class="sub">Who won from which side, in round 1 and after the swap. If side A wins both times, it is the side that is strong; if Red wins both times, it was the team. Maps and modes with at least 30 decided rounds. Click a column to sort</p><div class="tw" id="tb-sides"></div></div>
   <div class="card" style="margin-top:14px"><h3>All maps</h3><p class="sub">Click a column to sort</p><div class="tw" id="tb-maps"></div></div>
 </section>
 
@@ -180,7 +182,7 @@ footer { max-width: 1240px; margin: 0 auto; padding: 24px 16px 40px; color: var(
     <div class="card"><h3>First blood → round win</h3><p class="sub">Rounds won by the team that drew first blood. 50% = first blood means nothing</p><div id="ch-fb"></div></div>
   </div>
   <div class="card" style="margin-top:14px"><h3>Mode summary</h3><div class="tw" id="tb-modes"></div></div>
-  <div class="card" style="margin-top:14px"><h3>Map × mode</h3><p class="sub">Replays per combination. Hover for kills per round, round length and red-team win rate</p><div id="ch-matrix"></div></div>
+  <div class="card" style="margin-top:14px"><h3>Map × mode</h3><p class="sub">Replays per combination. Hover for kills per round, round length and how often Red won over both sides</p><div id="ch-matrix"></div></div>
 </section>
 
 <section id="weapons">
@@ -302,7 +304,7 @@ function tableView(host, head, rows) {
 
 /* horizontal bars: rows [{label, value, text, tip, color}] */
 function hbars(host, rows, { labelW = 120, max, color = '--s1', unit = '' } = {}) {
-  const rowH = 22, w = W(host), h = rows.length * rowH + 4, x0 = labelW, x1 = w - 70;
+  const rowH = 22, w = W(host), h = rows.length * rowH + 4, x0 = Math.max(labelW, labelRoom(rows.map(r => r.label))), x1 = w - 70;
   const svg = svgBox(host, w, h); const M = max ?? niceMax(Math.max(...rows.map(r => r.value)));
   rows.forEach((r, i) => {
     const y = i * rowH + 3, bw = (x1 - x0) * r.value / M;
@@ -379,7 +381,7 @@ function table(host, cols, rows, { sort = 0, desc = true, limit } = {}) {
 }
 
 /* ---------- data ---------- */
-const RULE_FULL = { TDM: 'Team Deathmatch', RES: 'Rescue', CAP: 'Capture', SNE: 'Sneaking', BASE: 'Base', BOMB: 'Bomb', TSNE: 'Team Sneaking', SDM: 'Stealth Deathmatch', RACE: 'Race' };
+const RULE_FULL = { DM: 'DM', TDM: 'TDM', RES: 'RES', CAP: 'CAP', SNE: 'SNE', BASE: 'BASE', BOMB: 'BOMB', TSNE: 'TSNE', SDM: 'SDM', RACE: 'RACE' };   // the players' own abbreviations, everywhere
 const mapName = id => MAPS[id] ? MAPS[id].name : 'Map ' + id;
 const monthLong = m => { const [y, mo] = m.split('-'); return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+mo - 1] + ' ' + y; };
 const monthLabel = m => { const [y, mo] = m.split('-'); return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+mo - 1] + ' ' + y.slice(2); };
@@ -530,24 +532,28 @@ function mapPanel(id) {
   hbars($('#m-rules'), rows, { labelW: 130 });
 }
 
+// [rounds, rounds Red won] -> Red's share, or Blue's
+const pct2 = (q, blue) => q && q[0] ? pc(100 * (blue ? q[0] - q[1] : q[1]) / q[0]) : '–';
+// room for the longest label, in px (the font the charts' labels have)
+const labelRoom = (labels, font = '12px system-ui') => { const c = document.createElement('canvas').getContext('2d'); c.font = font; return Math.ceil(Math.max(0, ...labels.map(l => c.measureText(l).width)) * 1.06) + 14; };
 function sideChart(host, all) {
   const rows = all.map(x => ({ ...x, d: x.sides.A_pct - 50 })).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 20);
   if (!rows.length) { host.innerHTML = '<p class="muted">No map/mode with fixed sides and enough rounds.</p>'; return; }
-  const rowH = 22, w = W(host), x0 = Math.min(270, w * 0.3), lw = 92, x1 = w - lw, mid = (x0 + lw + x1) / 2, h = rows.length * rowH + 26, svg = svgBox(host, w, h);
+  const rowH = 22, w = W(host), x0 = labelRoom(rows.map(r => `${mapName(r.map)} · ${r.rule}`)), lw = 76, x1 = w - lw, mid = (x0 + lw + x1) / 2, h = rows.length * rowH + 26, svg = svgBox(host, w, h);
   const M = Math.max(10, Math.ceil(Math.max(...rows.map(r => Math.abs(r.d))) / 10) * 10), X = v => mid + (x1 - mid) * v / M;
   for (let v = -M; v <= M; v += 10) { el('line', { x1: X(v), x2: X(v), y1: 0, y2: h - 20, class: v ? 'gridl' : 'axis' }, svg); if (v % (M > 20 ? 20 : 10) === 0) txt(svg, X(v), h - 5, fmt(50 + v) + '%', { 'text-anchor': 'middle' }); }
   rows.forEach((r, i) => { const y = i * rowH + 2, a = X(Math.min(0, r.d)), b = X(Math.max(0, r.d));
-    txt(svg, x0 - 8, y + 14, `${mapName(r.map)} · ${RULE_FULL[r.rule]}`, { 'text-anchor': 'end', class: 'lab' });
+    txt(svg, x0 - 8, y + 14, `${mapName(r.map)} · ${r.rule}`, { 'text-anchor': 'end', class: 'lab' });
     el('rect', { x: a, y: y + 4, width: Math.max(1, b - a), height: 13, rx: 3, fill: css(r.d >= 0 ? '--s1' : '--s2') }, svg);
-    txt(svg, r.d >= 0 ? b + 6 : a - 6, y + 14, `${r.d >= 0 ? 'A' : 'B'} wins ${fmt(50 + Math.abs(r.d), 0)}%`, { class: 'val num', 'text-anchor': r.d >= 0 ? 'start' : 'end' });
+    txt(svg, r.d >= 0 ? b + 6 : a - 6, y + 14, `side ${r.d >= 0 ? 'A' : 'B'} ${fmt(50 + Math.abs(r.d), 0)}%`, { class: 'val num', 'text-anchor': r.d >= 0 ? 'start' : 'end' });
     const hit = el('rect', { x: 0, y, width: w, height: rowH, fill: 'transparent' }, svg);
-    hit.onmousemove = e => showTip(e, `<b>${esc(mapName(r.map))} · ${RULE_FULL[r.rule]}</b><br>side A won ${fmt(r.sides.A_won)} of ${fmt(r.sides.rounds)} rounds (${pc(r.sides.A_pct)})<br><span class="m">select this mode on the atlas to see where A and B spawn</span>`); hit.onmouseleave = hideTip; });
+    hit.onmousemove = e => showTip(e, `<b>${esc(mapName(r.map))} · ${RULE_FULL[r.rule]}</b><br>side A won ${fmt(r.sides.A_won)} of ${fmt(r.sides.rounds)} rounds (${pc(r.sides.A_pct)})<br>round 1: Red on A won ${pct2(r.sides.r1)}, Blue on B ${pct2(r.sides.r1, 1)}<br>round 2: Blue on A won ${pct2(r.sides.r2, 1)}, Red on B ${pct2(r.sides.r2)}<br><span class="m">select this mode on the atlas to see where A and B spawn</span>`); hit.onmouseleave = hideTip; });
 }
 
 /* ---------- maps compared ---------- */
 function mapsCompared() {
   const ms = S.maps.filter(m => m.replays >= 30 && m.dist_med != null).sort((a, b) => b.dist_med - a.dist_med);
-  { const host = $('#ch-mapdist'), rowH = 22, w = W(host), x0 = 150, x1 = w - 60, h = ms.length * rowH + 24, svg = svgBox(host, w, h);
+  { const host = $('#ch-mapdist'), rowH = 22, w = W(host), x0 = labelRoom(ms.map(m => m.name)), x1 = w - 60, h = ms.length * rowH + 24, svg = svgBox(host, w, h);
     const M = niceMax(Math.max(...ms.map(m => m.dist_p90)));
     for (const tv of ticks(M)) { const x = x0 + (x1 - x0) * tv / M; el('line', { x1: x, x2: x, y1: 0, y2: h - 18, class: 'gridl' }, svg); txt(svg, x, h - 4, fmt(tv) + ' m', { 'text-anchor': 'middle' }); }
     ms.forEach((m, i) => { const y = i * rowH + 2, X = v => x0 + (x1 - x0) * v / M;
@@ -561,7 +567,7 @@ function mapsCompared() {
   }
   { const hs = [...ms].sort((a, b) => (b.from_above_pct - b.from_below_pct) - (a.from_above_pct - a.from_below_pct));
     legend($('#lg-height'), [{ name: 'killer above', color: '--s1' }, { name: 'killer below', color: '--s2' }]);
-    const host = $('#ch-mapheight'), rowH = 22, w = W(host), x0 = 150, x1 = w - 30, h = hs.length * rowH + 4, svg = svgBox(host, w, h);
+    const host = $('#ch-mapheight'), rowH = 22, w = W(host), x0 = labelRoom(hs.map(m => m.name)), x1 = w - 30, h = hs.length * rowH + 4, svg = svgBox(host, w, h);
     const M = niceMax(Math.max(...hs.map(m => Math.max(m.from_above_pct, m.from_below_pct)))), bh = 7;
     hs.forEach((m, i) => { const y = i * rowH + 2, X = v => (x1 - x0 - 40) * v / M;
       txt(svg, x0 - 8, y + 14, m.name, { 'text-anchor': 'end', class: 'lab' });
@@ -574,6 +580,11 @@ function mapsCompared() {
   const SYM = ['TDM', 'SDM', 'BASE', 'CAP', 'RACE'];
   sideChart($('#ch-sides'), S.matrix.filter(x => x.sides && SYM.includes(x.rule)));
   sideChart($('#ch-sides2'), S.matrix.filter(x => x.sides && !SYM.includes(x.rule)));
+  { const sh = (q, blue) => q[0] ? 100 * (blue ? q[0] - q[1] : q[1]) / q[0] : null, col = (h, v) => ({ h, v, r: 1, f: x => pc(v(x)) });
+    const red = x => { const a = x.sides.red_on_A, b = x.sides.red_on_B; return 100 * (a[1] + b[1]) / (a[0] + b[0]); };
+    table($('#tb-sides'), [{ h: 'Map', v: x => mapName(x.map) }, { h: 'Mode', v: x => x.rule }, { h: 'Rounds', v: x => x.sides.rounds, r: 1, f: x => fmt(x.sides.rounds) },
+      col('R1: Red (side A)', x => sh(x.sides.r1)), col('R1: Blue (side B)', x => sh(x.sides.r1, 1)), col('R2: Red (side B)', x => sh(x.sides.r2)), col('R2: Blue (side A)', x => sh(x.sides.r2, 1)),
+      col('Side A, any team', x => x.sides.A_pct), col('Red, any side', red)], S.matrix.filter(x => x.sides), { sort: 0, desc: false }); }
   table($('#tb-maps'), [
     { h: 'Map', v: m => m.name }, { h: 'Matches', v: m => m.replays, r: 1, f: m => fmt(m.replays) }, { h: 'Kills / round', v: m => m.kills_round, r: 1, f: m => fmt(m.kills_round, 1) },
     { h: 'Median dist.', v: m => m.dist_med, r: 1, f: m => m.dist_med == null ? '–' : fmt(m.dist_med, 1) + ' m' }, { h: 'Headshot', v: m => m.hs_pct, r: 1, f: m => pc(m.hs_pct) },
@@ -599,7 +610,7 @@ function modes() {
   // matrix
   const mids = S.maps.filter(m => m.replays >= 30).map(m => m.id), rules = rs.map(r => r.short);
   const cell = {}; S.matrix.forEach(x => cell[x.map + '|' + x.rule] = x);
-  const host = $('#ch-matrix'), rh = 24, l = 160, t = 24, w = W(host), cw = Math.min(110, (w - l - 4) / rules.length), h = t + mids.length * rh + 4, svg = svgBox(host, w, h);
+  const host = $('#ch-matrix'), rh = 24, l = labelRoom(mids.map(mapName)), t = 24, w = W(host), cw = Math.min(110, (w - l - 4) / rules.length), h = t + mids.length * rh + 4, svg = svgBox(host, w, h);
   const M = Math.max(...S.matrix.filter(x => mids.includes(x.map) && rules.includes(x.rule)).map(x => x.replays)), hi = css('--seq-3');
   const mix = (a, b, f) => { const p = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)); const A = p(a), B = p(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * f)).join(',')})`; };
   rules.forEach((r, j) => txt(svg, l + j * cw + cw / 2, 16, r, { 'text-anchor': 'middle', class: 'lab' }));
@@ -607,7 +618,7 @@ function modes() {
     rules.forEach((r, j) => { const x = cell[id + '|' + r]; const n = x ? x.replays : 0, f = Math.sqrt(n / M);
       const rc = el('rect', { x: l + j * cw + 1, y: t + i * rh + 1, width: cw - 2, height: rh - 2, rx: 3, fill: n ? mix(css('--surface-2'), hi, f) : css('--surface-2') }, svg);
       if (n) txt(svg, l + j * cw + cw / 2, t + i * rh + 16, fmt(n), { 'text-anchor': 'middle', class: 'num', style: `fill:${f > 0.55 ? css('--surface') : css('--text')}` });
-      rc.onmousemove = e => showTip(e, x ? `<b>${esc(mapName(id))} · ${RULE_FULL[r]}</b><br>${fmt(n)} matches<br>${fmt(x.kills_round, 1)} kills / round<br>median round ${fmt(x.round_med_s, 0)} s<br>red team won ${pc(x.red_pct)} of ${fmt(x.decided)} rounds` : `<b>${esc(mapName(id))} · ${RULE_FULL[r]}</b><br>not played`);
+      rc.onmousemove = e => showTip(e, x ? `<b>${esc(mapName(id))} · ${RULE_FULL[r]}</b><br>${fmt(n)} matches<br>${fmt(x.kills_round, 1)} kills / round<br>median round ${fmt(x.round_med_s, 0)} s<br>Red won ${pc(x.red_pct)} of ${fmt(x.decided)} rounds (both sides)` : `<b>${esc(mapName(id))} · ${RULE_FULL[r]}</b><br>not played`);
       rc.onmouseleave = hideTip; }); });
 }
 
